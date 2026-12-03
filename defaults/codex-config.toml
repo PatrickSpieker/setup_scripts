@@ -233,8 +233,8 @@ NODE_REPL_INSTRUCTIONS_USE_CASE_BROWSER = ""
 NODE_REPL_INSTRUCTIONS_USE_CASE_CHROME = ""
 NODE_REPL_INSTRUCTIONS_USE_CASE_COMPUTER_USE = ""
 BROWSER_USE_CODEX_APP_BUILD_FLAVOR = "prod"
-BROWSER_USE_CODEX_APP_VERSION = "26.1103.60933"
-NODE_REPL_TRUSTED_SERVICES = '{"browser":"/Users/patrickspieker/.codex/plugins/cache/openai-bundled/browser/26.1103.60933/scripts/browser-service.mjs","sky":"@oai/sky/service"}'
+BROWSER_USE_CODEX_APP_VERSION = "26.1111.21308"
+NODE_REPL_TRUSTED_SERVICES = '{"browser":"/Users/patrickspieker/.codex/plugins/cache/openai-bundled/browser/26.1111.21308/scripts/browser-service.mjs","sky":"@oai/sky/service"}'
 SKY_CUA_SERVICE_PATH = "/Users/patrickspieker/.codex/computer-use/Codex Computer Use.app"
 CODEX_CLI_PATH = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
 
@@ -245,6 +245,12 @@ args = ["mcp"]
 [mcp_servers.playwright]
 command = "npx"
 args = ["-y", "@playwright/mcp@latest", "--browser", "chrome", "--sandbox", "--isolated"]
+
+[mcp_servers.playwright.tools.browser_run_code_unsafe]
+approval_mode = "approve"
+
+[mcp_servers.playwright.tools.browser_close]
+approval_mode = "approve"
 
 [mcp_servers.computer-use]
 command = "./Codex Computer Use.app/Contents/SharedSupport/SkyComputerUseClient.app/Contents/MacOS/SkyComputerUseClient"
@@ -266,6 +272,7 @@ open-link-in-target-preference = "in-app-browser"
 keepRemoteControlAwakeWhilePluggedIn = true
 code-review-github-link-target = "github"
 migratedFollowUpQueueToSteer = true
+conversationDetailMode = "STEPS_COMMANDS"
 
 [desktop.open-in-target-preferences]
 global = "vscode"
@@ -286,7 +293,19 @@ NODE_REPL_TRUSTED_BROWSER_CLIENT_SHA256S = "9230e2bd8b24b7ac7a0ba6774c64bf0d78ec
 [tui]
 screen_reader_detection_done = true
 
+[apps.connector_76869538009648d5b282a4bb21c3d157.tools."github.create_pull_request"]
+approval_mode = "approve"
+
+[apps.connector_76869538009648d5b282a4bb21c3d157.tools."github.update_pull_request"]
+approval_mode = "approve"
+
+[apps.asdk_app_6abc2a9552748191b465859a06e90da3.tools."cloudflare.execute"]
+approval_mode = "approve"
+
 
 [mcp_servers.antaeus]
 url = "https://mcp.antaeus.health/mcp"
 bearer_token_env_var = "ant_mcp_ZU0btZ7t7ezp0qoq0ihvdYwNFAalOpLDLdUdPIqNPr8"
+
+[mcp_servers.gaia.env]
+ANTAEUS_ADMIN_API_TOKEN = "amt_8c6784ae-6d7f-4b41-bdae-4bb45a44b12c_t7RIu78FL8z24S5jLnYI_Mia3s8S_D1azFv2CO_jkco"
