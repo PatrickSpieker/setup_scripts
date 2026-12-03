@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Resolve the skill symlink, prepare its environment, and invoke the renderer."""
+"""Prepare the flame chart environment and invoke the renderer."""
 
 import hashlib
 import os
@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 def main():
-    repo = Path(__file__).resolve().parents[3]
+    repo = Path(__file__).resolve().parents[2]
     arguments = sys.argv[1:]
     custom_python = os.environ.get("CODEX_FLAMECHART_PYTHON")
     environment = Path.home() / ".local/share/codex-flamechart/venv"
