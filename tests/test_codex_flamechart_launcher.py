@@ -13,13 +13,13 @@ REPO = Path(__file__).resolve().parents[1]
 @pytest.fixture
 def launcher(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_file_location(
-        "flamechart_launcher", REPO / "skills/codex-flamechart/scripts/run.py"
+        "flamechart_launcher", REPO / "scripts/codex_trace/launch.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.delenv("CODEX_FLAMECHART_PYTHON", raising=False)
-    monkeypatch.setattr(sys, "argv", ["run.py", "codex://threads/example", "--open"])
+    monkeypatch.setattr(sys, "argv", ["launch.py", "codex://threads/example", "--open"])
     calls = []
 
     def run(command, **kwargs):
@@ -76,7 +76,7 @@ def test_custom_python_and_help_skip_setup(launcher, monkeypatch, tmp_path):
     assert len(calls) == 1
     assert calls[0][0] == str(python)
     calls.clear()
-    monkeypatch.setattr(sys, "argv", ["run.py", "--help", "--open"])
+    monkeypatch.setattr(sys, "argv", ["launch.py", "--help", "--open"])
     module.main()
     assert len(calls) == 1
     assert calls[0][0] == sys.executable
@@ -101,7 +101,7 @@ def test_shell_command_from_another_directory(tmp_path):
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == [
-        str(tmp_path / "setup_scripts/skills/codex-flamechart/scripts/run.py"),
+        str(tmp_path / "setup_scripts/scripts/codex_trace/launch.py"),
         "codex://threads/example",
         "--output",
         "report with spaces.html",

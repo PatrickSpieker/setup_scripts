@@ -1,6 +1,6 @@
 # Codex conversation flame chart
 
-Turn local Codex records into a fixed, offline HTML timeline. The main agent and its descendants have horizontal lanes on a shared time axis. The skill accepts a pasted `codex://threads/<UUID>` link.
+Turn local Codex records into a fixed, offline HTML timeline. The main agent and its descendants have horizontal lanes on a shared time axis.
 
 ## Install
 
@@ -12,7 +12,7 @@ codex-flamechart 'codex://threads/01a116a6-54cb-7013-b78e-b06677c418d9'
 
 The command creates the isolated environment and installs pinned dependencies on first use (network required). Later runs reuse it; changes to the dependency lock trigger an update. It saves to Desktop and opens the report automatically. Pass `--output /path/to/report.html` for another destination. `--help` does not install anything. Open a new terminal after updating the repository to load the function from `bashrc_main`.
 
-The skill uses the same automatic setup. `CODEX_FLAMECHART_PYTHON` selects an existing environment and disables automatic installation into it.
+`CODEX_FLAMECHART_PYTHON` selects an existing environment and disables automatic installation into it.
 
 For manual installation instead:
 
@@ -35,8 +35,6 @@ The lock pins the full rendering dependency set, including bundled Vega assets. 
 ```
 
 `--output` defaults to `~/Desktop/<thread-id>.html`. Supply `--output` to choose another destination. `--codex-home` overrides `CODEX_HOME`, otherwise `~/.codex` is used. Only `--open` launches a browser. An existing report is replaced atomically after successful generation. A failed run preserves it.
-
-The skill's `scripts/run.py` resolves symlinks to this repository and uses the environment above. Set `CODEX_FLAMECHART_PYTHON` to use another compatible Python environment.
 
 ## Reading the report
 

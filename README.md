@@ -69,8 +69,6 @@ Skills are tool-agnostic workflows that work in both Claude Code (`/skill-name`)
 | `de-slop` | Remove AI artifacts and cleanup noise before a PR |
 | `explore-repo` | Structured codebase exploration before planning or building |
 | `obo` | Focus a sprawling conversation down to the precise task by asking one question at a time |
-| `vscode-review` | Open every changed file on the current branch in a new VS Code window — a `--diff` tab and a live-file tab per file. Use to review local Claude/Codex output before committing |
-| `local-review` | Address inline `//r <thought>` review markers left in the working tree — apply the change and remove the marker, or rewrite as `//c <reply>` to push back. Pairs with `vscode-review` |
 | `zoom-out` | Get a higher-level map of an unfamiliar area of code, using the language in CONTEXT.md |
 | `improve-codebase-architecture` | Find deepening refactoring opportunities informed by CONTEXT.md and docs/adr/ |
 | `spec-it` | Grill the user one question at a time to extract a complete implementation plan into context, update CONTEXT.md / ADRs as terms and decisions resolve, then ship the plan as a `spec/<slug>` PR off main with the plan as the description |
@@ -81,23 +79,21 @@ Skills are tool-agnostic workflows that work in both Claude Code (`/skill-name`)
 | `youtube-extractor` | Extract transcripts, titles, and thumbnails from YouTube videos |
 | `pdf-viewing` | OCR PDFs with page tracking and rasterize to images |
 | `perfume-notes-board` | Create Pinterest-first top/middle/base perfume notes boards from a visual corpus |
-| `cc-llms` | Load context on the Claude Developer Platform from a bundled llms.txt reference |
-| `codex-flamechart` | Generate an offline conversation flame chart from a Codex thread deep link |
-| `codex-llms-full` | Load context on OpenAI Codex (CLI, IDE, cloud, SDK) from a bundled llms.txt reference |
-| `linear-llms` | Load context on Linear (issues, GraphQL API, SDK) from a bundled llms.txt index |
 | `moat-llms-full` | Load context on Moat (container runtime for AI agents) from a bundled llms.txt reference |
 | `firebase-basics` | Firebase CLI setup and project management (install check, login, active project, web SDK) |
 | `firebase-auth-basics` | Set up and use Firebase Authentication (provisioning, sign-in flows, security rules) |
 
 ### How skills are installed
 
-Run `codex-flamechart 'codex://threads/<thread-id>'` from any terminal directory to generate and open a report on Desktop. The shell command installs its isolated dependencies on first use; see [flame chart usage](scripts/codex_trace/README.md).
-
 - **Claude Code:** `setup.sh` symlinks `skills/` to `~/.claude/skills/`
 - **Codex CLI:** `sync-skills` in `bashrc_main` symlinks each skill to `~/.codex/skills/` on every shell startup
 - **Repo-specific skills:** Check project-local skills into `<project>/.agents/skills/`.
   If Claude Code needs the same repo skills, keep `<project>/.claude/skills` as
   a symlink to `../.agents/skills`.
+
+### Codex flame chart command
+
+Run `codex-flamechart 'codex://threads/<thread-id>'` from any terminal directory to generate and open a report on Desktop. The shell command installs its isolated dependencies on first use; see [flame chart usage](scripts/codex_trace/README.md).
 
 ## Dotfiles
 
