@@ -2,14 +2,16 @@
 # -*- coding: utf-8 -*-
 
 # <xbar.title>AI Token Leaderboard</xbar.title>
-# <xbar.version>v3.0</xbar.version>
+# <xbar.version>v3.1</xbar.version>
 # <xbar.author>Patrick Spieker</xbar.author>
-# <xbar.desc>Token usage leaderboard for Claude Code and OpenAI Codex</xbar.desc>
+# <xbar.desc>Token usage leaderboard for Claude Code, OpenAI Codex, and OpenCode (OpenRouter)</xbar.desc>
 # <xbar.dependencies>python,node</xbar.dependencies>
 # <xbar.var>string(VAR_NPX_PATH="/usr/local/bin/npx"): Path to npx binary</xbar.var>
+# <xbar.var>string(VAR_OPENCODE_DB="~/.local/share/opencode/opencode.db"): Path to the OpenCode database</xbar.var>
 
 import json
 import os
+import sqlite3
 import subprocess
 from datetime import datetime, timedelta
 
@@ -48,6 +50,22 @@ AGENTS = {
         "cache_create_key": None,
     },
 }
+
+# OpenCode (via OpenRouter) usage is read from OpenCode's own local SQLite
+# database — ccusage@19 offers an `opencode` subcommand but it currently
+# reports an empty daily list for this DB, so it is not used.
+# Only `assistant` messages with a `$.cost` figure count. Errors (e.g. 402s)
+# and in-flight/unfinished turns carry no cost and are skipped. `created` is
+# stored as milliseconds since the Unix epoch and converted to local time so
+# "today" / "this month" mean the local calendar day/month, matching the ccusage
+# entries.
+OPENCODE_DB = os.path.expanduser(
+    os.environ.get("VAR_OPENCODE_DB", "~/.local/share/opencode/opencode.db")
+)
+
+# "OpenCode" is the display name; the internal agent key stays "opencode" to
+# keep it distinct from the ccusage-backed agents above.
+COLOR_OPENCODE = "#A78BFA"
 
 # Colors
 COLOR_CLAUDE = "#D97757"
@@ -110,6 +128,65 @@ def fetch_agent(agent, timeout=30):
 
     raw = parse_records(data, required=("date", spec["cost_key"]))
     return normalize(raw, agent)
+
+
+class OpenCodeError(Exception):
+    """OpenCode local database is missing, unreadable, or schema-incompatible."""
+
+
+def fetch_opencode(db_path=None):
+    """Read OpenCode (OpenRouter) usage from its local SQLite database.
+
+    Each `assistant` message with a numeric `$.cost` is one priced turn; the
+    record's `period` is its local calendar-day string ("YYYY-MM-DD"), so
+    extract_totals can filter/sum exactly like the ccusage records.
+
+    Raises OpenCodeError on a missing/unreadable database or an unexpected
+    schema; a healthy-but-empty database returns an empty list (i.e. "no usage").
+    """
+    db_path = db_path or OPENCODE_DB
+    if not os.path.isfile(db_path):
+        raise OpenCodeError(f"OpenCode database not found: {db_path}")
+    try:
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        rows = conn.execute(
+            "SELECT data FROM session_message WHERE type='assistant' AND json_valid(data)"
+        ).fetchall()
+        conn.close()
+    except sqlite3.Error as e:
+        raise OpenCodeError(f"could not read OpenCode database: {e}") from e
+
+    records = []
+    for (data,) in rows:
+        try:
+            msg = json.loads(data)
+        except (json.JSONDecodeError, TypeError):
+            continue
+        if not isinstance(msg, dict):
+            continue
+        cost = msg.get("cost")
+        if not isinstance(cost, (int, float)) or isinstance(cost, bool) or cost <= 0:
+            continue  # errors (402s) and in-flight turns carry no cost
+        created_ms = (msg.get("time") or {}).get("created")
+        if not isinstance(created_ms, (int, float)):
+            continue
+        created_local = datetime.fromtimestamp(created_ms / 1000)
+        tokens = msg.get("tokens") if isinstance(msg.get("tokens"), dict) else {}
+        cache = tokens.get("cache") if isinstance(tokens.get("cache"), dict) else {}
+        input_tok = int(tokens.get("input") or 0)
+        output_tok = int(tokens.get("output") or 0)
+        cache_read = int(cache.get("read") or 0)
+        cache_create = int(cache.get("write") or 0)
+        records.append({
+            "period":              created_local.strftime("%Y-%m-%d"),
+            "totalCost":           float(cost),
+            "inputTokens":         input_tok,
+            "outputTokens":        output_tok,
+            "cacheReadTokens":     cache_read,
+            "cacheCreationTokens": cache_create,
+            "totalTokens":         input_tok + output_tok + cache_read + cache_create,
+        })
+    return records
 
 
 def parse_records(data, required=("date", "totalCost")):
@@ -240,6 +317,17 @@ def render():
         render_error(e)
         return
 
+    # OpenCode's local DB is the source of truth for that agent. A missing or
+    # unreadable DB is a real failure, but unlike ccusage we do NOT blank the
+    # whole menu bar on it — the ccusage rows are still valid, so the plugin
+    # renders them and notes the OpenCode gap inline instead.
+    opencode_records = []
+    opencode_error = None
+    try:
+        opencode_records = fetch_opencode()
+    except OpenCodeError as e:
+        opencode_error = str(e)
+
     today = datetime.now().strftime("%Y-%m-%d")
     month = datetime.now().strftime("%Y-%m")
 
@@ -248,10 +336,12 @@ def render():
     # double counting.
     claude_today = extract_totals(claude_records, period_filter=today)
     codex_today  = extract_totals(codex_records,  period_filter=today)
+    opencode_today = extract_totals(opencode_records, period_filter=today)
     claude_month = extract_totals(claude_records, period_filter=month)
     codex_month  = extract_totals(codex_records,  period_filter=month)
-    combined_today = claude_today["cost"] + codex_today["cost"]
-    combined_month = claude_month["cost"] + codex_month["cost"]
+    opencode_month = extract_totals(opencode_records, period_filter=month)
+    combined_today = claude_today["cost"] + codex_today["cost"] + opencode_today["cost"]
+    combined_month = claude_month["cost"] + codex_month["cost"] + opencode_month["cost"]
 
     # ── Menu bar ────────────────────────────────────────────────────────
     print(f"⚡ {fmt_cost(combined_today)} | {FONT_MONO}")
@@ -264,6 +354,12 @@ def render():
                        show_cache_create=AGENTS["claude"]["cache_create_key"] is not None)
     _print_agent_today("🟢", "Codex", codex_today, COLOR_CODEX,
                        show_cache_create=AGENTS["codex"]["cache_create_key"] is not None)
+    if opencode_error:
+        print(f"🟪  OpenCode: unavailable | {FONT_SMALL} color={COLOR_DIM}")
+        print(f"--{opencode_error} | {FONT_SMALL} color={COLOR_DIM}")
+    else:
+        _print_agent_today("🟪", "OpenCode (via OpenRouter)", opencode_today, COLOR_OPENCODE,
+                           show_cache_create=True)
     print("---")
     print(f"Today: {fmt_cost(combined_today)} | {FONT_LABEL} color={COLOR_TOTAL}")
 
@@ -276,10 +372,12 @@ def render():
         entries.append(("Claude Code", claude_month, COLOR_CLAUDE))
     if codex_month["cost"] > 0:
         entries.append(("Codex", codex_month, COLOR_CODEX))
+    if opencode_month["cost"] > 0:
+        entries.append(("OpenCode (OpenRouter)", opencode_month, COLOR_OPENCODE))
     entries.sort(key=lambda e: e[1]["cost"], reverse=True)
     if entries:
         for rank, (name, stats, color) in enumerate(entries, 1):
-            medal = {1: "🥇", 2: "🥈"}.get(rank, f"#{rank}")
+            medal = {1: "🥇", 2: "🥈", 3: "🥉"}.get(rank, f"#{rank}")
             print(f"{medal}  {name}: {fmt_cost(stats['cost'])} | {FONT_LABEL} color={color}")
             print(f"--Output: {fmt_tokens(stats['output'])} tokens | {FONT_SMALL} color={COLOR_DIM}")
         print("---")
@@ -295,12 +393,16 @@ def render():
         d_short = (datetime.now() - timedelta(days=i)).strftime("%a %m/%d")
         ct = extract_totals(claude_records, period_filter=d)
         cx = extract_totals(codex_records, period_filter=d)
-        day_cost = ct["cost"] + cx["cost"]
+        oo = extract_totals(opencode_records, period_filter=d)
+        day_cost = ct["cost"] + cx["cost"] + oo["cost"]
         if day_cost > 0:
             c_pct = ct["cost"] / day_cost if day_cost else 0
+            x_pct = cx["cost"] / day_cost if day_cost else 0
+            o_pct = oo["cost"] / day_cost if day_cost else 0
             c_bar = "🟠" * max(1, round(c_pct * 8)) if ct["cost"] > 0 else ""
-            x_bar = "🟢" * max(1, round((1 - c_pct) * 8)) if cx["cost"] > 0 else ""
-            print(f"--{d_short}  {fmt_cost(day_cost):>7s}  {c_bar}{x_bar} | {FONT_SMALL}")
+            x_bar = "🟢" * max(1, round(x_pct * 8)) if cx["cost"] > 0 else ""
+            o_bar = "🟪" * max(1, round(o_pct * 8)) if oo["cost"] > 0 else ""
+            print(f"--{d_short}  {fmt_cost(day_cost):>7s}  {c_bar}{x_bar}{o_bar} | {FONT_SMALL}")
         else:
             print(f"--{d_short}  {'—':>7s} | {FONT_SMALL} color={COLOR_DIM}")
 
