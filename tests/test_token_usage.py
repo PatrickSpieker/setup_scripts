@@ -166,3 +166,135 @@ def test_claude_cache_line_keeps_creation(plugin, capsys):
                               show_cache_create=True)
     out = capsys.readouterr().out
     assert "read" in out and "created" in out
+
+
+# ─── opencode (local SQLite) ────────────────────────────────────────────────
+
+def _make_opencode_db(tmp_path, messages):
+    """Create a minimal OpenCode-shaped SQLite database in tmp_path.
+
+    Rows are typed 'assistant' by default; pass a 2-tuple ("row_type", msg)
+    in `messages` to write a non-assistant row (e.g. "user").
+    """
+    import sqlite3
+    db = tmp_path / "opencode.db"
+    conn = sqlite3.connect(str(db))
+    conn.execute("CREATE TABLE session_message (id TEXT PRIMARY KEY, type TEXT NOT NULL DEFAULT 'assistant', data TEXT NOT NULL)")
+    for i, item in enumerate(messages):
+        item_type, msg = (item[0], item[1]) if isinstance(item, tuple) else ("assistant", item)
+        conn.execute("INSERT INTO session_message (id, type, data) VALUES (?, ?, ?)",
+                     (f"msg_{i}", item_type, json.dumps(msg)))
+    conn.commit()
+    conn.close()
+    return str(db)
+
+
+def _assistant_msg(cost, created_ms, **overrides):
+    msg = {
+        "time": {"created": created_ms},
+        "agent": "build",
+        "model": {"id": "test/model", "providerID": "openrouter"},
+        "content": [],
+        "finish": "stop",
+        "cost": cost,
+        "tokens": {"input": 100, "output": 50, "cache": {"read": 200, "write": 0}},
+    }
+    msg.update(overrides)
+    return msg
+
+
+def test_fetch_opencode_sums_priced_turns(plugin, tmp_path):
+    db = _make_opencode_db(tmp_path, [
+        _assistant_msg(0.01, 1796349366115),
+        _assistant_msg(0.02, 1796349368289),
+    ])
+    records = plugin.fetch_opencode(db)
+    assert len(records) == 2
+    assert sum(r["totalCost"] for r in records) == pytest.approx(0.03)
+    assert records[0]["period"] == records[1]["period"]  # same local day
+
+
+def test_fetch_opencode_skips_error_and_unfinished_turns(plugin, tmp_path):
+    db = _make_opencode_db(tmp_path, [
+        _assistant_msg(None, 1796349912746, finish="error",
+                        error={"type": "provider.quota", "message": "402"}),
+        {"time": {"created": 1796350198116}, "agent": "build",
+         "model": {"id": "test/model", "providerID": "openrouter"},
+         "content": [], "finish": "stop"},                    # in-flight: no cost
+        _assistant_msg(0.05, 1796349366115),
+    ])
+    records = plugin.fetch_opencode(db)
+    assert len(records) == 1
+    assert records[0]["totalCost"] == pytest.approx(0.05)
+
+
+def test_fetch_opencode_skips_zero_and_negative_costs(plugin, tmp_path):
+    db = _make_opencode_db(tmp_path, [
+        _assistant_msg(0, 1796349366115),
+        _assistant_msg(-1, 1796349366115),
+        _assistant_msg(0.1, 1796349366115),
+    ])
+    records = plugin.fetch_opencode(db)
+    assert [r["totalCost"] for r in records] == [pytest.approx(0.1)]
+
+
+def test_fetch_opencode_missing_db_raises(plugin, tmp_path):
+    with pytest.raises(plugin.OpenCodeError, match="not found"):
+        plugin.fetch_opencode(str(tmp_path / "nonexistent.db"))
+
+
+def test_fetch_opencode_rejects_non_sqlite_file(plugin, tmp_path):
+    bad = tmp_path / "not_a_db.db"
+    bad.write_text("this is not a sqlite database at all")
+    with pytest.raises(plugin.OpenCodeError, match="could not read"):
+        plugin.fetch_opencode(str(bad))
+
+
+def test_fetch_opencode_rejects_wrong_schema(plugin, tmp_path):
+    """A valid SQLite file whose session_message table has the wrong shape
+    must raise, not silently render $0.00 — the same failure mode the ccusage
+    schema check exists for."""
+    import sqlite3
+    db = tmp_path / "wrong.db"
+    conn = sqlite3.connect(str(db))
+    conn.execute("CREATE TABLE session_message (id TEXT)")  # missing data column
+    conn.commit(); conn.close()
+    with pytest.raises(plugin.OpenCodeError, match="could not read"):
+        plugin.fetch_opencode(str(db))
+
+
+def test_fetch_opencode_skips_unparseable_rows(plugin, tmp_path):
+    import sqlite3
+    db = tmp_path / "mix.db"
+    conn = sqlite3.connect(str(db))
+    conn.execute("CREATE TABLE session_message (id TEXT PRIMARY KEY, type TEXT NOT NULL DEFAULT 'assistant', data TEXT NOT NULL)")
+    conn.execute("INSERT INTO session_message (id, data) VALUES ('a', ?)",
+                 (json.dumps(_assistant_msg(0.01, 1796349366115)),))
+    conn.execute("INSERT INTO session_message (id, data) VALUES ('b', 'not json at all')")
+    conn.execute("INSERT INTO session_message (id, data) VALUES ('c', '[1,2,3]')")
+    conn.commit(); conn.close()
+    records = plugin.fetch_opencode(str(db))
+    assert len(records) == 1
+    assert records[0]["totalCost"] == pytest.approx(0.01)
+
+
+def test_fetch_opencode_local_timezone_bucketing(plugin, tmp_path):
+    """The local-date bucket must match datetime.now()'s calendar day, not UTC."""
+    import datetime as dt
+    now_ms = int(dt.datetime.now().timestamp() * 1000)
+    db = _make_opencode_db(tmp_path, [_assistant_msg(0.01, now_ms)])
+    records = plugin.fetch_opencode(db)
+    today = dt.datetime.now().strftime("%Y-%m-%d")
+    assert records[0]["period"] == today
+
+
+def test_opencode_extract_totals_sums_and_filters(plugin, tmp_path):
+    db = _make_opencode_db(tmp_path, [
+        _assistant_msg(0.01, 1796349366115),   # today-ish
+        _assistant_msg(0.02, 1796350000000),   # also today-ish
+    ])
+    records = plugin.fetch_opencode(db)
+    total = plugin.extract_totals(records)
+    assert total["cost"] == pytest.approx(0.03)
+    assert total["output"] == 100
+    assert total["cache_read"] == 400
