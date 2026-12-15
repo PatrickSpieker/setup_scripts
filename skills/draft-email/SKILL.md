@@ -1,6 +1,6 @@
 ---
 name: draft-email
-description: Draft and revise emails in Patrick's voice. Use whenever asked to write, draft, compose, reply to, polish, or rewrite an email, including when email drafting is part of a larger task.
+description: Draft and revise emails in Patrick's voice and format outgoing messages for natural wrapping. Use whenever asked to write, draft, compose, reply to, polish, rewrite, or send an email, including when email drafting is part of a larger task.
 ---
 
 # Draft Email
@@ -47,11 +47,18 @@ commitments, familiarity, or urgency. Drafting does not authorize sending.
   flattery, repeated thanks, and automatic closing offers. Stop when the message
   is complete. Be firm but considerate in complaints, disagreements, and refusals;
   explain relevant reasons without blame, sarcasm, defensiveness, or condescension.
-- **Light formatting.** Default to plain paragraphs with blank lines. Use lists
+- **Light formatting.** Default to simple paragraphs with blank lines. Use lists
   for genuinely parallel questions or reference details. Avoid bold labels,
   section headings, and decorative emphasis in ordinary emails; use them only
   when length or complexity makes them useful. Keep supporting details after
   the main request when they would interrupt its flow.
+
+## Email formatting
+
+- Let the recipient's mail client wrap prose. Keep each paragraph on one logical line, even past 72 or 80 characters. Remove accidental mid-sentence breaks from pasted text. Preserve intentional breaks in lists, addresses, signatures, and code.
+- For Gmail draft creation, updates, replies, and direct sends, default to `payload.mime_type` of `text/html` with UTF-8. Put escaped text in simple `<p>` elements in `payload.body.content`. Avoid fixed widths, preformatted prose, and `<br>` inside paragraphs. Use `reply_message_id` for automatic quoting instead of pasting a wrapped transcript.
+- If plain text is requested or required, separate paragraphs with blank lines and leave prose unwrapped.
+- Before sending an existing draft, check the decoded body for forced wrapping. Preserve the wording, quoted history, attachments, and intentional formatting. Respect instructions to send unchanged. Never send without authorization.
 
 ## Edit before presenting
 
