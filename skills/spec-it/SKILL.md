@@ -7,6 +7,10 @@ description: Grill the user one question at a time to extract a complete impleme
 
 Pull a full implementation plan out of the user's head and into the conversation, then ship it as a GitHub PR.
 
+## Local push checks
+
+Before every push, including retries and docs-only changes, follow the target repo’s AGENTS.md and check the effective hook with `git rev-parse --git-path hooks/pre-push`. Run `pnpm run check:push-hook` when declared. If the required hook is missing, misdirected or non-executable, repair it using the repo’s setup and recheck, or run the full required checks manually on the clean commit being pushed. Stop on failure. Never bypass hooks or use a remote API to skip checks.
+
 ## Pipeline this fits into
 
 ```

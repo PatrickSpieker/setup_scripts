@@ -113,3 +113,12 @@ def test_no_stale_skills_readme():
         "Skill documentation lives in each skill's SKILL.md "
         "and in docs/skill-conventions.md. Remove this file."
     )
+
+
+def test_push_skills_include_local_checks():
+    policy = (REPO_DIR / "AGENTS.md").read_text().split("## Local push checks\n\n")[1].split("\n\n")[0].strip()
+    assert "check:push-hook" in policy
+    for path in SKILLS_DIR.glob("*/SKILL.md"):
+        text = path.read_text()
+        if re.search(r"^\s*git push\b", text, re.MULTILINE):
+            assert policy in text, path
