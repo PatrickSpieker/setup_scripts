@@ -227,7 +227,15 @@ gh api --method PATCH "repos/{owner}/{repo}/pulls/$pr_number" -F body=@/tmp/pr-b
 
 After “create the spec,” report the planning PR URL and stop. Do not automatically start implementation or ask “Build now?” as another required step.
 
-When the user explicitly says “implement the spec” (or an equivalent direct request to build it), implement it. If that authorization was already given, proceed after creating the planning PR without asking again. For an existing spec, read its PR description and use its branch.
+When the user explicitly says “implement the spec” (or an equivalent direct request to build it), implement it. If that authorization was already given, proceed after creating the planning PR without asking again. Use the planning PR's branch.
+
+**Before starting implementation, fetch and read the full PR description**, even if you just created the PR in this session. Set `pr_url` to the planning PR's URL and run:
+
+```bash
+gh pr view "$pr_url" --json body --jq '.body'
+```
+
+Read all of Interface Changes, Implementation Changes, and Test Plan. If the output is truncated, save the full command output to a temporary file and read it in chunks. If the fetch fails or the description is empty or incomplete, resolve that before implementing. Never substitute the diff, changed files, or conversation history for the PR description.
 
 During implementation:
 
