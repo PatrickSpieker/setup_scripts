@@ -174,9 +174,9 @@ When migrating an existing registration:
 3. While Codex remains closed, update the matching project's `rootPaths` entry
    in `~/.codex/.codex-global-state.json` under `local-projects` to the new
    checkout path and set its name to `Gaia`. Preserve other projects and settings.
-4. Apply the Gaia registration from the host defaults. Preserve existing secure
-   MCP environment configuration, including any separate environment table,
-   under `mcp_servers.gaia`; do not commit tokens here. Remove the old
+4. Apply the Gaia registration from the host defaults. Remove the obsolete
+   `ANTAEUS_ADMIN_API_TOKEN` setting from Gaia's environment and preserve other
+   settings. Use Gaia’s Google Workspace sign-in. Remove the old
    `internal-mcp` or `internal_mcp` registration.
 5. Reopen Codex and open the Gaia project at its new path. Verify in the actual
    chat that `mcp__gaia__hello_world` is available and returns `Hello from Gaia`.
