@@ -306,6 +306,3 @@ approval_mode = "approve"
 [mcp_servers.antaeus]
 url = "https://mcp.antaeus.health/mcp"
 bearer_token_env_var = "ant_mcp_ZU0btZ7t7ezp0qoq0ihvdYwNFAalOpLDLdUdPIqNPr8"
-
-[mcp_servers.gaia.env]
-ANTAEUS_ADMIN_API_TOKEN = "amt_8c6784ae-6d7f-4b41-bdae-4bb45a44b12c_t7RIu78FL8z24S5jLnYI_Mia3s8S_D1azFv2CO_jkco"
