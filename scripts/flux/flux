@@ -1,0 +1,4 @@
+#!/bin/bash
+set -euo pipefail
+root="$HOME/.local/share/flux"
+exec "$root/.venv/bin/python" -I "$root/flux.py" "$@"

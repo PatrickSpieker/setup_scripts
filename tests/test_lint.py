@@ -36,6 +36,12 @@ def test_shellcheck_bashrc_main():
     assert r.returncode == 0, r.stdout + r.stderr
 
 
+@pytest.mark.parametrize("script", ["install-flux.sh", "flux/flux"])
+def test_shellcheck_flux(script):
+    r = run_shellcheck(REPO_DIR / "scripts" / script)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
 def test_shellcheck_setup():
     # SC1090: non-constant source (~/.bash_profile)
     r = run_shellcheck(REPO_DIR / "setup.sh", exclude=["SC1090"])

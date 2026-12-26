@@ -463,4 +463,9 @@ esac
 # shellcheck disable=SC2164
 [[ "$PWD" == "$HOME" ]] && cd ~/code
 
-. "$HOME/.local/bin/env"
+# uv's PATH helper is absent on a fresh Mac.
+if [[ -f "$HOME/.local/bin/env" ]]; then
+  . "$HOME/.local/bin/env"
+elif [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
+  export PATH="$HOME/.local/bin:$PATH"
+fi
