@@ -71,6 +71,13 @@ brew bundle --file="$REPO_DIR/Brewfile"
 
 
 
+# ===== FLUX.2 KLEIN (optional 16 GB download) =====
+if [[ "${INSTALL_FLUX:-0}" == 1 ]]; then
+  "$REPO_DIR/scripts/install-flux.sh" || exit 1
+fi
+
+
+
 # ===== GIT =====
 git config --global user.email "patrick@patrickspieker.com"
 git config --global user.name "pspieker"
