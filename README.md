@@ -37,6 +37,7 @@ setup_scripts/
 │   └── pre-push             # Blocks Claude Code from pushing to main/master (generic)
 ├── scripts/
 │   ├── bootstrap_agent_homes.sh # Links skills/, settings.json, AGENTS.md into ~/.claude and ~/.codex (used by moat.yaml pre_run)
+│   ├── install-chroma.sh    # Optional local Chroma1-HD image generation and variations
 │   ├── install-flux.sh      # Optional local FLUX.2 Klein image generation and editing
 │   └── playwright-mcp.sh    # Launcher for @playwright/mcp inside Moat — uses installed Chrome, bridges HTTPS_PROXY auth, ignores TLS-intercept certs
 ├── templates/
@@ -153,6 +154,12 @@ Both are installed by `setup.sh` via a single symlink of `swiftbar_plugins/` to 
 - Git aliases: `gs` (status), `gc` (commit -am), `gacp` (add + commit + push), `gpoh` (push origin HEAD)
 - Moat + Claude: `mcl` (new worktree session), `mclpr <pr>` (resume PR branch), `mclb <branch>` (resume any remote branch). Pass `-r`/`--rebuild` to any of these (and `mco`) to force rebuild of the container image.
 - Docker: `sd` (open Docker), `sac` (start container system)
+
+## Chroma1-HD
+
+On an Apple Silicon Mac, run `./scripts/install-chroma.sh` for offline image generation and variations with MLX Q6 at 20 steps.
+Use `INSTALL_CHROMA=1 ./setup.sh` to include the 13.9 GB download during full setup.
+See [installation and usage](scripts/chroma/README.md).
 
 ## FLUX.2 Klein 4B
 
