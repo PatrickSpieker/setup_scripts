@@ -157,8 +157,8 @@ Both are installed by `setup.sh` via a single symlink of `swiftbar_plugins/` to 
 
 ## Chroma1-HD
 
-On an Apple Silicon Mac, run `./scripts/install-chroma.sh` for offline image generation and variations with MLX Q6 at 20 steps.
-Use `INSTALL_CHROMA=1 ./setup.sh` to include the 13.9 GB download during full setup.
+On an Apple Silicon Mac, run `./scripts/install-chroma.sh` for offline image generation and variations with MLX Q6 at 20 steps. The default applies the Realistic Style LoRA at 0.8 and upscales the 1024 × 1024 render to 2048 × 2048 with Real-ESRGAN.
+Use `INSTALL_CHROMA=1 ./setup.sh` to include the 14.1 GB download during full setup.
 See [installation and usage](scripts/chroma/README.md).
 
 ## FLUX.2 Klein 4B

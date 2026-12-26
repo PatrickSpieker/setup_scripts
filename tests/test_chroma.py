@@ -62,6 +62,7 @@ def test_flag_defaults_paths_and_collision(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     args, outputs = chroma.parse_args(["test", "--seed", "42", "--repeat", "2"])
     assert (args.width, args.height, args.steps, args.cfg_scale) == (1024, 1024, 20, 3.8)
+    assert (args.photo_weight, args.upscale, args.upscale_only) == (0.8, True, False)
     assert outputs == [tmp_path / "Desktop" / name for name in ("chroma-42.png", "chroma-42-2.png")]
     outputs[1].touch()
     with pytest.raises(SystemExit):
@@ -76,6 +77,42 @@ def test_flag_defaults_paths_and_collision(tmp_path, monkeypatch):
         chroma.parse_args(["test", "--strength", "0.5"])
 
 
+@pytest.mark.parametrize(
+    "flags, weight, upscale",
+    [
+        (["--no-photo"], 0, True),
+        (["--no-upscale"], 0.8, False),
+        (["--no-photo", "--no-upscale"], 0, False),
+        (["--photo", "--upscale"], 0.8, True),
+        (["--photo-weight", "0.5"], 0.5, True),
+        (["--photo-weight", "0"], 0, True),
+    ],
+)
+def test_photo_overrides(tmp_path, monkeypatch, flags, weight, upscale):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    args, _ = chroma.parse_args(["test", *flags])
+    assert (args.photo_weight, args.upscale) == (weight, upscale)
+
+
+def test_upscale_original_and_invalid_options(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    desktop = tmp_path / "Desktop"
+    desktop.mkdir()
+    (desktop / "city.jpg").touch()
+    for flags in ([], ["--upscale"]):
+        args, targets = chroma.parse_args(["-i", "city.jpg", *flags])
+        assert args.upscale_only and args.photo_weight == 0 and args.strength is None
+        assert targets == [desktop / "city-2x.png"]
+    for flags in (["--photo"], ["--no-upscale"], ["--strength", "0.5"], ["--repeat", "2"]):
+        with pytest.raises(SystemExit):
+            chroma.parse_args(["-i", "city.jpg", *flags])
+    for weight in ("-1", "1.1", "nan"):
+        with pytest.raises(SystemExit):
+            chroma.parse_args(["test", "--photo-weight", weight])
+    with pytest.raises(SystemExit):
+        chroma.parse_args(["test", "--no-photo", "--photo-weight", "0.8"])
+
+
 def test_batch_image_input_reports_and_preview(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.chdir(tmp_path)
@@ -83,11 +120,15 @@ def test_batch_image_input_reports_and_preview(tmp_path, monkeypatch):
     desktop.mkdir()
     (desktop / "city.png").touch()
     monkeypatch.setattr(chroma, "MLX", tmp_path)
-    for name in (".venv/bin/python", "generate.py", "noise"):
+    for name in (".venv/bin/python", "generate.py", "noise", "photo_lora.py", "upscale.py"):
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.touch()
-    (tmp_path / "assets.json").write_text("[]")
+    extras = [{"file": f"extras/{name}.safetensors", "size": 0} for name in ("realism", "esr")]
+    (tmp_path / "extras").mkdir()
+    for item in extras:
+        (tmp_path / item["file"]).touch()
+    (tmp_path / "assets.json").write_text(json.dumps(extras))
     requests, opened = [], []
 
     def run(cmd, **kwargs):
@@ -98,8 +139,9 @@ def test_batch_image_input_reports_and_preview(tmp_path, monkeypatch):
         else:
             req = json.loads(kwargs["input"])
             requests.append(req)
+            scale = 2 if req["upscale"] else 1
             header = b"\x89PNG\r\n\x1a\n" + struct.pack(
-                ">I4sII", 13, b"IHDR", req["width"], req["height"]
+                ">I4sII", 13, b"IHDR", req["width"] * scale, req["height"] * scale
             )
             Path(cmd[4]).write_bytes(header)
         return subprocess.CompletedProcess(cmd, 0)
@@ -128,6 +170,9 @@ def test_batch_image_input_reports_and_preview(tmp_path, monkeypatch):
     chroma.main()
     report = json.loads(Path("times.json").read_text())
     assert (report["model"], report["mode"]) == ("Chroma1-HD-MLX-Q6", "img2img")
+    assert (report["photo_weight"], report["upscaler"], report["scale"]) == (0.8, "Real-ESRGAN-x2plus", 2)
+    assert all((r["output_width"], r["output_height"]) == (2048, 2048) for r in report["runs"])
+    assert all(r["photo_weight"] == 0.8 and r["upscale"] and not r["upscale_only"] for r in requests)
     assert [entry["seed"] for entry in report["runs"]] == [7, 8]
     assert [r["seed"] for r in requests] == [7, 8]
     assert all(r["image"] == str(desktop / "city.png") and r["strength"] == 0.5 for r in requests)
@@ -138,3 +183,17 @@ def test_batch_image_input_reports_and_preview(tmp_path, monkeypatch):
     assert len(opened) == 2
     assert requests[-1]["image"] is None
     assert (requests[-1]["steps"], requests[-1]["negative_prompt"]) == (12, "fog")
+    assert requests[-1]["photo_weight"] == 0.8 and requests[-1]["upscale"]
+
+    (tmp_path / "extras/realism.safetensors").unlink()
+    monkeypatch.setattr(sys, "argv", ["chroma", "-i", "city.png", "--no-open"])
+    chroma.main()
+    assert requests[-1]["upscale_only"] and requests[-1]["photo_weight"] == 0
+    assert (desktop / "city-2x.png").is_file()
+    (tmp_path / "extras/esr.safetensors").unlink()
+    monkeypatch.setattr(sys, "argv", ["chroma", "paint", "--no-photo", "--no-upscale", "--no-open"])
+    chroma.main()
+    assert requests[-1]["photo_weight"] == 0 and not requests[-1]["upscale"]
+    monkeypatch.setattr(sys, "argv", ["chroma", "landscape"])
+    with pytest.raises(SystemExit, match="Missing or incomplete"):
+        chroma.main()

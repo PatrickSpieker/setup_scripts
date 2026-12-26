@@ -220,5 +220,17 @@
     "size": 1062,
     "sha256": "b53fa08f515cb5a6fff7b9fd8fcd0961a4b80df29d74372d25e1f9171aa042ee",
     "url": "https://raw.githubusercontent.com/leejet/stable-diffusion.cpp/0a45f1ec4c4dde81ac8fe1b231bed42756498649/LICENSE"
+  },
+  {
+    "file": "extras/realism.safetensors",
+    "size": 224192504,
+    "sha256": "ee59723d976532f428347c0d5907cf06f68ec3f69a3fe06f1786348b331bde21",
+    "url": "https://huggingface.co/MisterMango23/chroma_realistic_lora_style/resolve/fc9d0da1d7c404559024ab1f2a76c1a90f36cd54/chroma_realistic_lora-120.safetensors"
+  },
+  {
+    "file": "extras/esr.safetensors",
+    "size": 33472058,
+    "sha256": "93c875ee5637ca326bae14420fbbb5be8a19f0eb7d3b0c6af08a8ef9c0180020",
+    "url": "https://huggingface.co/mlx-community/Real-ESRGAN-x2plus/resolve/c42bece4e3bfcd84a9a264dee0145fea637e5775/model.safetensors"
   }
 ]

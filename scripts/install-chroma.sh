@@ -23,7 +23,7 @@ mkdir -p "$root/bin" "$mlx" "$HOME/.local/bin"
 "$python_bin" -m venv "$mlx/.venv"
 python="$mlx/.venv/bin/python"
 "$python" -m pip install --only-binary=:all: --require-hashes -r "$src/requirements.lock"
-echo 'Checking Chroma1-HD MLX Q6 files (13.9 GB on first install)...'
+echo 'Checking Chroma1-HD MLX Q6 files (14.1 GB on first install)...'
 "$python" -I "$src/download.py" "$mlx"
 
 # Match the CPU seed sequence of the original Chroma command.
@@ -39,7 +39,7 @@ fi
 if [[ -f "$launcher" && ! -e "$root/bin/chroma-q8" ]] && grep -q 'runtime/sd-cli' "$launcher"; then
   cp -p "$launcher" "$root/bin/chroma-q8"
 fi
-install -m 644 "$src/chroma.py" "$src/generate.py" "$src/assets.json" "$mlx/"
+install -m 644 "$src/chroma.py" "$src/generate.py" "$src/photo_lora.py" "$src/upscale.py" "$src/assets.json" "$mlx/"
 mv "$stage/noise" "$mlx/noise"
 install -m 755 "$src/chroma" "$stage/chroma"
 mv "$stage/chroma" "$launcher"

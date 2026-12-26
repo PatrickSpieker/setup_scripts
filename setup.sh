@@ -78,7 +78,7 @@ fi
 
 
 
-# ===== CHROMA1-HD (optional 13.9 GB download) =====
+# ===== CHROMA1-HD (optional 14.1 GB download) =====
 if [[ "${INSTALL_CHROMA:-0}" == 1 ]]; then
   "$REPO_DIR/scripts/install-chroma.sh" || exit 1
 fi

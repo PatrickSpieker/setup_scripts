@@ -16,6 +16,7 @@ os.environ.update(
 )
 if "--verbose" not in sys.argv:
     os.environ["TRANSFORMERS_VERBOSITY"] = "error"
+sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE / "port"))
 
 import mlx.core as mx
@@ -95,7 +96,25 @@ def encode_image(path, width, height):
     return z
 
 
-class ImagePipeline(ChromaMLXPipeline):
+class PhotoPipeline(ChromaMLXPipeline):
+    def __init__(self, *, photo_weight=0.0, **kwargs):
+        super().__init__(**kwargs)
+        self.photo_weight = photo_weight
+
+    def load_transformer(self):
+        ready = self.backend.ready
+        super().load_transformer()
+        if self.photo_weight and not ready:
+            from photo_lora import attach
+
+            pairs, projections = attach(self.backend.model, self.photo_weight)
+            print(
+                f"Realistic Style LoRA · {self.photo_weight:g} · {pairs} pairs / {projections} projections",
+                flush=True,
+            )
+
+
+class ImagePipeline(PhotoPipeline):
     """Keep the same trailing denoising steps as sd-cli at a given strength."""
 
     def __init__(self, strength, **kwargs):
@@ -118,6 +137,13 @@ def render(options, output, verbose):
     if mx.default_device() != mx.gpu:
         raise RuntimeError("MLX could not select Metal.")
 
+    if options.get("upscale_only"):
+        from upscale import upscale
+
+        with Image.open(options["image"]) as source:
+            upscale(source).save(output, format="PNG")
+        return
+
     def log(msg):
         if options.get("image") and "duplicates dropped" in msg:
             msg = f"Image strength {options['strength']:g} uses the final {len(sigmas) - 1} of {steps} steps."
@@ -128,7 +154,9 @@ def render(options, output, verbose):
     seed, steps = options["seed"], options["steps"]
     noise = noise_for(seed, width, height)
     if options.get("image"):
-        pipe = ImagePipeline(options["strength"], transformer="q6", log=log)
+        pipe = ImagePipeline(
+            options["strength"], transformer="q6", log=log, photo_weight=options.get("photo_weight", 0)
+        )
         sigmas, _, _ = pipe.schedule("beta", steps, 1.0)
         print("Encoding input image…", flush=True)
         source = encode_image(options["image"], width, height)
@@ -136,7 +164,7 @@ def render(options, output, verbose):
         # Flow matching interpolates linearly from clean latents to unit noise.
         noise = (1 - sigmas[0]) * source + sigmas[0] * noise
     else:
-        pipe = ChromaMLXPipeline(transformer="q6", log=log)
+        pipe = PhotoPipeline(transformer="q6", log=log, photo_weight=options.get("photo_weight", 0))
     result = pipe.run(
         options["prompt"],
         negative=options["negative_prompt"],
@@ -151,7 +179,14 @@ def render(options, output, verbose):
     )
     if verbose:
         print(result.timings, flush=True)
-    result.image.save(output, format="PNG")
+    image = result.image
+    if options.get("upscale"):
+        from upscale import upscale
+
+        del result, pipe
+        mx.clear_cache()
+        image = upscale(image)
+    image.save(output, format="PNG")
 
 
 if __name__ == "__main__":
