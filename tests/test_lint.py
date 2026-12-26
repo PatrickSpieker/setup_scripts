@@ -36,8 +36,8 @@ def test_shellcheck_bashrc_main():
     assert r.returncode == 0, r.stdout + r.stderr
 
 
-@pytest.mark.parametrize("script", ["install-flux.sh", "flux/flux"])
-def test_shellcheck_flux(script):
+@pytest.mark.parametrize("script", ["install-flux.sh", "flux/flux", "install-chroma.sh", "chroma/chroma"])
+def test_shellcheck_image_scripts(script):
     r = run_shellcheck(REPO_DIR / "scripts" / script)
     assert r.returncode == 0, r.stdout + r.stderr
 

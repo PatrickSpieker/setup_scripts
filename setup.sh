@@ -78,6 +78,13 @@ fi
 
 
 
+# ===== CHROMA1-HD (optional 14.1 GB download) =====
+if [[ "${INSTALL_CHROMA:-0}" == 1 ]]; then
+  "$REPO_DIR/scripts/install-chroma.sh" || exit 1
+fi
+
+
+
 # ===== GIT =====
 git config --global user.email "patrick@patrickspieker.com"
 git config --global user.name "pspieker"

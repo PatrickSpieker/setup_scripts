@@ -1,0 +1,4 @@
+#!/bin/bash
+set -euo pipefail
+mlx="$HOME/.local/share/chroma/mlx"
+exec "$mlx/.venv/bin/python" -I "$mlx/chroma.py" "$@"
